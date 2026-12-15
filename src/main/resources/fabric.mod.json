@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "stones",
+  "version": "3.0.4",
+  "name": "Infinity Craft",
+  "description": "Five stones, each stone representing a unique destructive power by Sajjad (Molver). Java Edition port of the Bedrock add-on.",
+  "authors": ["Sajjad (Molver)"],
+  "contact": { "homepage": "https://www.tiktok.com/@molveramk" },
+  "license": "All-Rights-Reserved",
+  "icon": "assets/stones/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["molver.stones.StonesMod"],
+    "client": ["molver.stones.StonesClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "~26.1.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
