@@ -50,8 +50,9 @@ public final class MeteorStones {
         public int intervalMinutes = 4320;    // time between events (4320 = 3 days)
         public int decoyMeteors = 6;          // meteors that fall BEFORE the stone meteor
         public int decoySpacingSeconds = 8;   // gap between decoy meteors
-        public int landMinDistance = 5;       // meteors land at least this far from each player
-        public int landMaxDistance = 20;      // ...and at most this far (blocks)
+        public boolean useOriginalMeteors = true; // true = meteors exactly like the Oh My, Meteors! mod (its own distance config)
+        public int landMinDistance = 5;       // used only when useOriginalMeteors = false
+        public int landMaxDistance = 20;      // used only when useOriginalMeteors = false (blocks from the player)
         public int stoneDelaySeconds = 10;    // seconds after the LAST decoy is launched
         public boolean waitForDecoysToLand = false; // true = count the delay from the moment the last decoy lands
     }
@@ -197,6 +198,9 @@ public final class MeteorStones {
     private static boolean spawnMeteorAt(ServerPlayer target, Role role) {
         pendingRole = role;
         try {
+            if (config.useOriginalMeteors) {
+                return OmmBridge.spawnOriginalMeteor((ServerLevel) target.level(), target);
+            }
             return OmmBridge.spawnMeteorNear((ServerLevel) target.level(), target,
                 config.landMinDistance, config.landMaxDistance);
         } catch (Throwable t) {

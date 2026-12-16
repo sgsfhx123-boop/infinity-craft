@@ -13,6 +13,12 @@ import net.minecraft.world.phys.Vec3;
 final class OmmBridge {
     private OmmBridge() {}
 
+    /** The mod's own natural meteor near the player, exactly as Oh My, Meteors! does it. */
+    static boolean spawnOriginalMeteor(ServerLevel level, ServerPlayer player) {
+        MeteorUtils.spawnMeteor(level, player, false);
+        return true;
+    }
+
     /**
      * Drops one meteor that lands between minDist and maxDist blocks away from the player,
      * falling diagonally from the sky. Size and speed come from the Oh My, Meteors! config.
