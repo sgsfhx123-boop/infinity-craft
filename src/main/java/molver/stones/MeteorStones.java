@@ -48,7 +48,7 @@ public final class MeteorStones {
         public boolean autoEvent = true;
         public int firstEventMinutes = 3;     // first event, after the world starts
         public int intervalMinutes = 4320;    // time between events (4320 = 3 days)
-        public int decoyMeteors = 3;          // meteors that fall BEFORE the stone meteor
+        public int decoyMeteors = 6;          // meteors that fall BEFORE the stone meteor
         public int decoySpacingSeconds = 8;   // gap between decoy meteors
         public int stoneDelaySeconds = 60;    // wait after the last decoy lands
     }
