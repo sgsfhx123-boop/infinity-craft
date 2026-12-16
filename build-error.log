@@ -1,0 +1,76 @@
+
+Welcome to Gradle 9.5.0!
+
+Here are the highlights of this release:
+ - Task provenance in reports and failure messages
+ - Type-safe accessors for precompiled Kotlin Settings plugins
+
+For more details see https://docs.gradle.org/9.5.0/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.5.0/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Configure project :
+Fabric Loom: 1.17.21
+
+> Task :compileJava
+/home/runner/work/infinity-craft/infinity-craft/src/main/java/molver/stones/StonesMod.java:15: error: cannot find symbol
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityEvents;
+                                              ^
+  symbol:   class ServerEntityEvents
+  location: package net.fabricmc.fabric.api.entity.event.v1
+/home/runner/work/infinity-craft/infinity-craft/src/main/java/molver/stones/StonesMod.java:84: error: package ServerEntityEvents does not exist
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+                          ^
+/home/runner/work/infinity-craft/infinity-craft/src/main/java/molver/stones/StonesMod.java:89: error: package ServerEntityEvents does not exist
+        ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+                          ^
+3 errors
+
+> Task :compileJava FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797403599888.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/infinity-craft/infinity-craft/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':compileJava' (registered by plugin class 'org.gradle.api.plugins.JavaBasePlugin').
+> Compilation failed; see the compiler output below.
+  /home/runner/work/infinity-craft/infinity-craft/src/main/java/molver/stones/StonesMod.java:15: error: cannot find symbol
+  import net.fabricmc.fabric.api.entity.event.v1.ServerEntityEvents;
+                                                ^
+    symbol:   class ServerEntityEvents
+    location: package net.fabricmc.fabric.api.entity.event.v1
+  /home/runner/work/infinity-craft/infinity-craft/src/main/java/molver/stones/StonesMod.java:84: error: package ServerEntityEvents does not exist
+          ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+                            ^
+  /home/runner/work/infinity-craft/infinity-craft/src/main/java/molver/stones/StonesMod.java:89: error: package ServerEntityEvents does not exist
+          ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+                            ^
+  3 errors
+
+* Try:
+> Check your code and dependencies to fix the compilation error(s)
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+* Exception is:
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':compileJava' (registered by plugin class 'org.gradle.api.plugins.JavaBasePlugin').
+Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Compilation failed; see the compiler output below.
+/home/runner/work/infinity-craft/infinity-craft/src/main/java/molver/stones/StonesMod.java:15: error: cannot find symbol
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityEvents;
+                                              ^
+  symbol:   class ServerEntityEvents
+  location: package net.fabricmc.fabric.api.entity.event.v1
+/home/runner/work/infinity-craft/infinity-craft/src/main/java/molver/stones/StonesMod.java:84: error: package ServerEntityEvents does not exist
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+                          ^
+/home/runner/work/infinity-craft/infinity-craft/src/main/java/molver/stones/StonesMod.java:89: error: package ServerEntityEvents does not exist
+        ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+                          ^
+3 errors
+	... 60 more
+
+
+BUILD FAILED in 27s
+1 actionable task: 1 executed
