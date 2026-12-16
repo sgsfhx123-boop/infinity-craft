@@ -50,6 +50,8 @@ public final class MeteorStones {
         public int intervalMinutes = 4320;    // time between events (4320 = 3 days)
         public int decoyMeteors = 6;          // meteors that fall BEFORE the stone meteor
         public int decoySpacingSeconds = 8;   // gap between decoy meteors
+        public int landMinDistance = 5;       // meteors land at least this far from each player
+        public int landMaxDistance = 20;      // ...and at most this far (blocks)
         public int stoneDelaySeconds = 10;    // seconds after the LAST decoy is launched
         public boolean waitForDecoysToLand = false; // true = count the delay from the moment the last decoy lands
     }
@@ -85,7 +87,7 @@ public final class MeteorStones {
     private static int phaseTicks = 0;
     private static int countdownTicks = 0;
     private static Stone currentStone = null;
-    private static UUID targetPlayer = null;
+    private static UUID stoneTarget = null;
     private static int saveCounter = 0;
 
     private MeteorStones() {}
@@ -135,6 +137,8 @@ public final class MeteorStones {
         }
         config.decoyMeteors = Math.max(0, Math.min(20, config.decoyMeteors));
         config.decoySpacingSeconds = Math.max(1, config.decoySpacingSeconds);
+        config.landMinDistance = Math.max(0, config.landMinDistance);
+        config.landMaxDistance = Math.max(config.landMinDistance, config.landMaxDistance);
         config.stoneDelaySeconds = Math.max(0, config.stoneDelaySeconds);
         config.intervalMinutes = Math.max(1, config.intervalMinutes);
         config.firstEventMinutes = Math.max(0, config.firstEventMinutes);
@@ -159,22 +163,17 @@ public final class MeteorStones {
 
     // ------------------------------------------------------------------ event control
 
-    private static ServerPlayer pickTarget(MinecraftServer server) {
-        if (targetPlayer != null) {
-            ServerPlayer p = server.getPlayerList().getPlayer(targetPlayer);
-            if (p != null && p.level() == server.overworld()) return p;
-        }
-        List<ServerPlayer> players = server.overworld().players();
-        if (players.isEmpty()) return null;
-        ServerPlayer p = players.get(server.overworld().getRandom().nextInt(players.size()));
-        targetPlayer = p.getUUID();
-        return p;
+    private static List<ServerPlayer> overworldPlayers(MinecraftServer server) {
+        return new ArrayList<>(server.overworld().players());
     }
 
     private static boolean startEvent(MinecraftServer server) {
         if (phase != Phase.IDLE || stonesLeft() <= 0 || !ommLoaded()) return false;
-        targetPlayer = null;
-        if (pickTarget(server) == null) return false;
+        List<ServerPlayer> players = overworldPlayers(server);
+        if (players.isEmpty()) return false;
+
+        // the stone meteor falls near one random player; decoys fall near EVERY player
+        stoneTarget = players.get(server.overworld().getRandom().nextInt(players.size())).getUUID();
 
         List<Stone> remaining = new ArrayList<>();
         for (Stone s : Stone.values()) if ((state.droppedMask & (1 << s.ordinal())) == 0) remaining.add(s);
@@ -194,19 +193,28 @@ public final class MeteorStones {
         countdownTicks = config.stoneDelaySeconds * 20;
     }
 
-    private static boolean spawnMeteor(MinecraftServer server, Role role) {
-        ServerPlayer target = pickTarget(server);
-        if (target == null) return false;
+    /** Spawns one meteor landing 5-20 blocks (config) away from this player. */
+    private static boolean spawnMeteorAt(ServerPlayer target, Role role) {
         pendingRole = role;
         try {
-            OmmBridge.spawnMeteor((ServerLevel) target.level(), target);
+            return OmmBridge.spawnMeteorNear((ServerLevel) target.level(), target,
+                config.landMinDistance, config.landMaxDistance);
         } catch (Throwable t) {
             System.err.println("[stones] could not spawn meteor: " + t);
             return false;
         } finally {
             pendingRole = null;
         }
-        return true;
+    }
+
+    private static boolean spawnStoneMeteor(MinecraftServer server) {
+        ServerPlayer target = stoneTarget == null ? null : server.getPlayerList().getPlayer(stoneTarget);
+        if (target == null || target.level() != server.overworld()) {
+            List<ServerPlayer> players = overworldPlayers(server);
+            if (players.isEmpty()) return false;
+            target = players.get(server.overworld().getRandom().nextInt(players.size()));
+        }
+        return spawnMeteorAt(target, Role.STONE);
     }
 
     private static void abortEvent(MinecraftServer server) {
@@ -262,7 +270,11 @@ public final class MeteorStones {
             }
             case DECOYS -> {
                 if (--spawnCooldown <= 0) {
-                    if (!spawnMeteor(server, Role.DECOY)) { abortEvent(server); break; }
+                    int launched = 0;
+                    for (ServerPlayer p : overworldPlayers(server)) {
+                        if (spawnMeteorAt(p, Role.DECOY)) launched++;
+                    }
+                    if (launched == 0) { abortEvent(server); break; }
                     decoysToSpawn--;
                     spawnCooldown = config.decoySpacingSeconds * 20;
                     if (decoysToSpawn <= 0) {
@@ -277,7 +289,7 @@ public final class MeteorStones {
             }
             case COUNTDOWN -> {
                 if (--countdownTicks <= 0) {
-                    if (spawnMeteor(server, Role.STONE)) {
+                    if (spawnStoneMeteor(server)) {
                         phase = Phase.STONE_FALLING;
                         phaseTicks = 0;
                         broadcast(server, "A meteor is falling alone... it carries something.", ChatFormatting.LIGHT_PURPLE);

@@ -16,16 +16,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - name: Inspect OMM
-        continue-on-error: true
-        run: |
-          CP=libs/ohmymeteors.jar
-          javap -p -c -cp $CP me.emafire003.dev.ohmymeteors.util.MeteorUtils > /tmp/mu.txt
-          { javap -p -cp $CP 'me.emafire003.dev.ohmymeteors.config.OMMConfigV2$MeteorSpawningSection' 2>&1 | head -60;
-            echo '=== spawnMeteor head'; awk '/public static void spawnMeteor\(/{f=1} /ifeq          192|^ *86:/{f=0} f' /tmp/mu.txt | grep -E "getfield|invoke|ldc|getstatic" | head -40;
-            echo '=== PosAndVelocity'; awk '/getDownwardsMeteorPosAndVelocity\(/{f=1} /public static me.emafire003.dev.ohmymeteors.entities.MeteorProjectileEntity getDownwardsMeteor\(/{f=0} f' /tmp/mu.txt | grep -E "getfield|invoke|ldc|dload|iload|dconst|getstatic|dmul|dadd|dsub|ddiv|i2d|d2i" | head -150; } > inspect.txt
-          git config user.name "ci"; git config user.email "ci@example.com"
-          git checkout -q -b inspect && git add -f inspect.txt && git commit -q -m inspect && git push -q -f origin inspect && git checkout -q -
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.5.0"
