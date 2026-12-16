@@ -1,0 +1,116 @@
+Compiled from "OMMConfigV2.java"
+public class me.emafire003.dev.ohmymeteors.config.OMMConfigV2$MeteorSpawningSection extends me.fzzyhmstrs.fzzy_config.config.ConfigSection {
+  public me.fzzyhmstrs.fzzy_config.config.ConfigGroup simpleSpawns;
+  public int meteor_spawn_chance;
+  public boolean modify_spawn_chance_at_night;
+  public int meteor_night_spawn_chance;
+  public int special_meteors_chance;
+  public boolean spawn_huge_meteors;
+  public int huge_meteor_chance;
+  public int min_meteor_spawn_distance;
+  public int max_meteor_spawn_distance;
+  public int meteor_spawn_height;
+  public boolean should_cooldown_between_meteors;
+  public int min_meteor_cooldown_time;
+  public double meteor_dispersion_factor;
+  public me.fzzyhmstrs.fzzy_config.config.ConfigGroup spawnsPrecise;
+  public java.util.List<java.lang.String> spawn_dimensions;
+  public boolean dimension_list_mode;
+  public java.util.Map<java.lang.String, java.lang.Integer> dimension_chances;
+  public java.util.Map<java.lang.String, java.lang.Integer> dimension_night_chances;
+  public java.util.List<java.lang.String> biome_spawn_list;
+  public boolean biome_list_mode;
+  public java.util.Map<java.lang.String, java.lang.Integer> biome_chances;
+  public java.util.Map<java.lang.String, java.lang.Integer> biome_night_chances;
+  public me.fzzyhmstrs.fzzy_config.config.ConfigGroup meteorSizes;
+  public int natural_meteor_min_size;
+  public int natural_meteor_max_size;
+  public int max_small_meteor_size;
+  public int max_medium_meteor_size;
+  public int max_big_meteor_size;
+  public int huge_meteor_size_limit;
+  public me.emafire003.dev.ohmymeteors.config.OMMConfigV2$MeteorSpawningSection();
+}
+=== spawnMeteor head
+         6: invokevirtual #180                // Method net/minecraft/world/entity/player/Player.position:()Lnet/minecraft/world/phys/Vec3;
+        10: invokevirtual #183                // Method net/minecraft/server/level/ServerLevel.getLevel:()Lnet/minecraft/server/level/ServerLevel;
+        13: getstatic     #64                 // Field me/emafire003/dev/ohmymeteors/OhMyMeteors.CONFIG:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2;
+        16: getfield      #70                 // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2.meteorSpawning:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorSpawningSection;
+        19: getfield      #187                // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorSpawningSection.min_meteor_spawn_distance:I
+        22: getstatic     #64                 // Field me/emafire003/dev/ohmymeteors/OhMyMeteors.CONFIG:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2;
+        25: getfield      #70                 // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2.meteorSpawning:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorSpawningSection;
+        28: getfield      #190                // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorSpawningSection.max_meteor_spawn_distance:I
+        31: getstatic     #64                 // Field me/emafire003/dev/ohmymeteors/OhMyMeteors.CONFIG:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2;
+        34: getfield      #70                 // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2.meteorSpawning:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorSpawningSection;
+        37: getfield      #193                // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorSpawningSection.meteor_spawn_height:I
+        41: getstatic     #64                 // Field me/emafire003/dev/ohmymeteors/OhMyMeteors.CONFIG:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2;
+        44: getfield      #70                 // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2.meteorSpawning:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorSpawningSection;
+        47: getfield      #196                // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorSpawningSection.natural_meteor_min_size:I
+        50: getstatic     #64                 // Field me/emafire003/dev/ohmymeteors/OhMyMeteors.CONFIG:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2;
+        53: getfield      #70                 // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2.meteorSpawning:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorSpawningSection;
+        56: getfield      #199                // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorSpawningSection.natural_meteor_max_size:I
+        59: getstatic     #64                 // Field me/emafire003/dev/ohmymeteors/OhMyMeteors.CONFIG:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2;
+        62: getfield      #83                 // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2.meteorBehaviourSection:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorBehaviourSection;
+        65: getfield      #202                // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorBehaviourSection.homing_meteors:Z
+        68: invokestatic  #206                // Method getDownwardsMeteor:(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/server/level/ServerLevel;IIDIIZ)Lme/emafire003/dev/ohmymeteors/entities/MeteorProjectileEntity;
+        74: invokevirtual #210                // Method me/emafire003/dev/ohmymeteors/entities/MeteorProjectileEntity.setSilenced:(Z)V
+        77: getstatic     #64                 // Field me/emafire003/dev/ohmymeteors/OhMyMeteors.CONFIG:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2;
+        80: getfield      #70                 // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2.meteorSpawning:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorSpawningSection;
+        83: getfield      #214                // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorSpawningSection.spawn_huge_meteors:Z
+=== PosAndVelocity
+         4: invokevirtual #32                 // Method net/minecraft/server/level/ServerLevel.getRandom:()Lnet/minecraft/util/RandomSource;
+         7: invokeinterface #38,  1           // InterfaceMethod net/minecraft/util/RandomSource.nextBoolean:()Z
+        22: invokevirtual #32                 // Method net/minecraft/server/level/ServerLevel.getRandom:()Lnet/minecraft/util/RandomSource;
+        25: invokeinterface #38,  1           // InterfaceMethod net/minecraft/util/RandomSource.nextBoolean:()Z
+        41: invokevirtual #46                 // Method net/minecraft/world/phys/Vec3.x:()D
+        45: invokevirtual #32                 // Method net/minecraft/server/level/ServerLevel.getRandom:()Lnet/minecraft/util/RandomSource;
+        48: iload_2
+        49: iload_3
+        50: invokeinterface #50,  3           // InterfaceMethod net/minecraft/util/RandomSource.nextIntBetweenInclusive:(II)I
+        55: iload         6
+        58: i2d
+        59: dadd
+        60: dload         4
+        63: invokevirtual #54                 // Method net/minecraft/world/phys/Vec3.z:()D
+        67: invokevirtual #32                 // Method net/minecraft/server/level/ServerLevel.getRandom:()Lnet/minecraft/util/RandomSource;
+        70: iload_2
+        71: iload_3
+        72: invokeinterface #50,  3           // InterfaceMethod net/minecraft/util/RandomSource.nextIntBetweenInclusive:(II)I
+        77: iload         7
+        80: i2d
+        81: dadd
+        82: invokespecial #57                 // Method net/minecraft/world/phys/Vec3."<init>":(DDD)V
+        91: invokevirtual #32                 // Method net/minecraft/server/level/ServerLevel.getRandom:()Lnet/minecraft/util/RandomSource;
+        94: invokeinterface #38,  1           // InterfaceMethod net/minecraft/util/RandomSource.nextBoolean:()Z
+       109: invokevirtual #32                 // Method net/minecraft/server/level/ServerLevel.getRandom:()Lnet/minecraft/util/RandomSource;
+       112: invokeinterface #38,  1           // InterfaceMethod net/minecraft/util/RandomSource.nextBoolean:()Z
+       128: invokevirtual #32                 // Method net/minecraft/server/level/ServerLevel.getRandom:()Lnet/minecraft/util/RandomSource;
+       131: invokeinterface #60,  1           // InterfaceMethod net/minecraft/util/RandomSource.nextFloat:()F
+       137: getstatic     #64                 // Field me/emafire003/dev/ohmymeteors/OhMyMeteors.CONFIG:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2;
+       140: getfield      #70                 // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2.meteorSpawning:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorSpawningSection;
+       143: getfield      #76                 // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorSpawningSection.meteor_dispersion_factor:D
+       146: ddiv
+       147: iload         6
+       149: i2d
+       150: dmul
+       151: ldc           #82                 // float -1.0f
+       154: invokevirtual #32                 // Method net/minecraft/server/level/ServerLevel.getRandom:()Lnet/minecraft/util/RandomSource;
+       157: invokeinterface #60,  1           // InterfaceMethod net/minecraft/util/RandomSource.nextFloat:()F
+       162: getstatic     #64                 // Field me/emafire003/dev/ohmymeteors/OhMyMeteors.CONFIG:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2;
+       165: getfield      #83                 // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2.meteorBehaviourSection:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorBehaviourSection;
+       168: getfield      #87                 // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorBehaviourSection.downwards_speed_modifier:I
+       175: getstatic     #64                 // Field me/emafire003/dev/ohmymeteors/OhMyMeteors.CONFIG:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2;
+       178: getfield      #83                 // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2.meteorBehaviourSection:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorBehaviourSection;
+       181: getfield      #93                 // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorBehaviourSection.downwards_speed_multiplier:D
+       184: dmul
+       186: invokevirtual #32                 // Method net/minecraft/server/level/ServerLevel.getRandom:()Lnet/minecraft/util/RandomSource;
+       189: invokeinterface #60,  1           // InterfaceMethod net/minecraft/util/RandomSource.nextFloat:()F
+       195: getstatic     #64                 // Field me/emafire003/dev/ohmymeteors/OhMyMeteors.CONFIG:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2;
+       198: getfield      #70                 // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2.meteorSpawning:Lme/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorSpawningSection;
+       201: getfield      #76                 // Field me/emafire003/dev/ohmymeteors/config/OMMConfigV2$MeteorSpawningSection.meteor_dispersion_factor:D
+       204: ddiv
+       205: iload         7
+       207: i2d
+       208: dmul
+       209: invokespecial #57                 // Method net/minecraft/world/phys/Vec3."<init>":(DDD)V
+       222: invokespecial #98                 // Method net/minecraft/util/Tuple."<init>":(Ljava/lang/Object;Ljava/lang/Object;)V
