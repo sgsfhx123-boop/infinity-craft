@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -17,7 +20,16 @@ jobs:
         with:
           gradle-version: "9.4.1"
       - name: Build
-        run: gradle build --no-daemon
+        run: gradle build --no-daemon --stacktrace 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
+      - name: Save log on failure
+        if: failure()
+        run: |
+          git config user.name "ci"; git config user.email "ci@example.com"
+          git checkout -b logs
+          tail -n 200 build.log > build-error.log
+          git add -f build-error.log
+          git commit -m "build log"
+          git push -f origin logs
       - uses: actions/upload-artifact@v4
         with:
           name: infinity-craft-stones-jar
