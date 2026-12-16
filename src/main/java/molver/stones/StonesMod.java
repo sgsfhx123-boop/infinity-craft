@@ -96,7 +96,7 @@ public class StonesMod implements ModInitializer {
         // ---- Main loop: every 4 ticks (same as system.runInterval(..., 4)) ----
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             MeteorManager.tick();
-            MeteorStones.tick();
+            MeteorStones.tick(server);
             if (server.getTickCount() % 4 == 0) onInterval(server);
         });
 
@@ -107,7 +107,10 @@ public class StonesMod implements ModInitializer {
                 .executes(ctx -> {
                     giveStones(ctx.getSource().getPlayerOrException());
                     return Command.SINGLE_SUCCESS;
-                }));
+                })
+                .then(Commands.literal("event").executes(ctx -> MeteorStones.cmdEvent(ctx.getSource())))
+                .then(Commands.literal("reset").executes(ctx -> MeteorStones.cmdReset(ctx.getSource())))
+                .then(Commands.literal("status").executes(ctx -> MeteorStones.cmdStatus(ctx.getSource()))));
 
             // /meteor [power] : a meteor falls where you are looking (default power 6, max 20)
             dispatcher.register(Commands.literal("meteor")

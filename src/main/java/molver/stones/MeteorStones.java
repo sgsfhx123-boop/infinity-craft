@@ -2,134 +2,359 @@ package molver.stones;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.mojang.brigadier.Command;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
- * Integration with "Oh My, Meteors!" (ohmymeteors): when one of its meteors hits the
- * ground, the stones come out of it. No compile-time dependency: the meteor entity is
- * recognised by its registry id (ohmymeteors:meteor_projectile).
+ * Stone event using the meteors of "Oh My, Meteors!":
+ *   1) a few decoy meteors fall and hit the ground (they contain nothing),
+ *   2) one minute after the last decoy landed, one meteor falls ALONE carrying a stone,
+ *   3) when it lands the stone comes out of the crater.
+ * Each event releases one of the five stones (never the same twice). Normal meteors of the
+ * other mod never drop stones.
  *
- * Config: config/stones.json
- *   stonesPerMeteor : how many stones each meteor contains (1-5, 5 = all five)
- *   dropChance      : chance (0.0-1.0) that a meteor contains stones
+ * Config: config/stones.json      State (per world): stones_state.json in the world folder.
  */
 public final class MeteorStones {
     private static final String METEOR_NAMESPACE = "ohmymeteors";
     private static final String METEOR_PATH = "meteor_projectile";
-    private static final int DROP_DELAY_TICKS = 20; // wait for the crater/structure to be placed
+    private static final int DROP_DELAY_TICKS = 20;
 
     public static class Config {
-        public int stonesPerMeteor = 1;
-        public double dropChance = 1.0;
+        public boolean autoEvent = true;
+        public int firstEventMinutes = 3;     // first event, after the world starts
+        public int intervalMinutes = 4320;    // time between events (4320 = 3 days)
+        public int decoyMeteors = 3;          // meteors that fall BEFORE the stone meteor
+        public int decoySpacingSeconds = 8;   // gap between decoy meteors
+        public int stoneDelaySeconds = 60;    // wait after the last decoy lands
     }
 
-    private static final Map<Entity, Vec3> tracked = new HashMap<>();
-    private static final List<PendingDrop> pending = new ArrayList<>();
-    private static Config config = new Config();
+    private static class State {
+        int droppedMask = 0; // bit = Stone.ordinal()
+        long timerTicks = -1;
+    }
 
-    private record PendingDrop(ServerLevel level, double x, double z, int[] ticksLeft) {}
+    private enum Role { DECOY, STONE }
+    private enum Phase { IDLE, DECOYS, WAIT_LAND, COUNTDOWN, STONE_FALLING }
+
+    private static final class Tracked {
+        final Role role;
+        Vec3 lastPos;
+        Tracked(Role role, Vec3 pos) { this.role = role; this.lastPos = pos; }
+    }
+
+    private record PendingDrop(ServerLevel level, double x, double z, Stone stone, int[] ticksLeft) {}
+
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Map<Entity, Tracked> tracked = new HashMap<>();
+    private static final List<PendingDrop> pending = new ArrayList<>();
+
+    private static Config config = new Config();
+    private static State state = new State();
+    private static Path stateFile;
+
+    private static Phase phase = Phase.IDLE;
+    private static Role pendingRole = null; // role given to the meteor being spawned right now
+    private static int decoysToSpawn = 0;
+    private static int spawnCooldown = 0;
+    private static int phaseTicks = 0;
+    private static int countdownTicks = 0;
+    private static Stone currentStone = null;
+    private static UUID targetPlayer = null;
+    private static int saveCounter = 0;
 
     private MeteorStones() {}
 
+    // ------------------------------------------------------------------ setup
+
     public static void init() {
         loadConfig();
+
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            stateFile = server.getWorldPath(LevelResource.ROOT).resolve("stones_state.json");
+            state = new State();
+            try {
+                if (Files.exists(stateFile)) {
+                    State s = GSON.fromJson(Files.readString(stateFile), State.class);
+                    if (s != null) state = s;
+                }
+            } catch (Exception e) {
+                System.err.println("[stones] could not read state: " + e);
+            }
+            if (state.timerTicks < 0) state.timerTicks = config.firstEventMinutes * 1200L;
+            tracked.clear();
+            pending.clear();
+            phase = Phase.IDLE;
+        });
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> saveState());
+
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (pendingRole == null) return;
             var key = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
             if (key.getNamespace().equals(METEOR_NAMESPACE) && key.getPath().equals(METEOR_PATH)) {
-                tracked.put(entity, entity.position());
+                tracked.put(entity, new Tracked(pendingRole, entity.position()));
             }
         });
     }
 
     private static void loadConfig() {
-        Gson gson = new GsonBuilder().setPrettyPrinting().create();
         Path file = FabricLoader.getInstance().getConfigDir().resolve("stones.json");
         try {
             if (Files.exists(file)) {
-                Config c = gson.fromJson(Files.readString(file), Config.class);
+                Config c = GSON.fromJson(Files.readString(file), Config.class);
                 if (c != null) config = c;
-            } else {
-                Files.writeString(file, gson.toJson(config));
             }
+            Files.writeString(file, GSON.toJson(config)); // writes defaults / adds new options
         } catch (Exception e) {
             System.err.println("[stones] could not read config/stones.json, using defaults: " + e);
         }
-        config.stonesPerMeteor = Math.max(1, Math.min(5, config.stonesPerMeteor));
-        config.dropChance = Math.max(0.0, Math.min(1.0, config.dropChance));
+        config.decoyMeteors = Math.max(0, Math.min(20, config.decoyMeteors));
+        config.decoySpacingSeconds = Math.max(1, config.decoySpacingSeconds);
+        config.stoneDelaySeconds = Math.max(0, config.stoneDelaySeconds);
+        config.intervalMinutes = Math.max(1, config.intervalMinutes);
+        config.firstEventMinutes = Math.max(0, config.firstEventMinutes);
     }
 
+    private static void saveState() {
+        if (stateFile == null) return;
+        try {
+            Files.writeString(stateFile, GSON.toJson(state));
+        } catch (Exception e) {
+            System.err.println("[stones] could not save state: " + e);
+        }
+    }
+
+    private static boolean ommLoaded() {
+        return FabricLoader.getInstance().isModLoaded(METEOR_NAMESPACE);
+    }
+
+    private static int stonesLeft() {
+        return Stone.values().length - Integer.bitCount(state.droppedMask);
+    }
+
+    // ------------------------------------------------------------------ event control
+
+    private static ServerPlayer pickTarget(MinecraftServer server) {
+        if (targetPlayer != null) {
+            ServerPlayer p = server.getPlayerList().getPlayer(targetPlayer);
+            if (p != null && p.level() == server.overworld()) return p;
+        }
+        List<ServerPlayer> players = server.overworld().players();
+        if (players.isEmpty()) return null;
+        ServerPlayer p = players.get(server.overworld().getRandom().nextInt(players.size()));
+        targetPlayer = p.getUUID();
+        return p;
+    }
+
+    private static boolean startEvent(MinecraftServer server) {
+        if (phase != Phase.IDLE || stonesLeft() <= 0 || !ommLoaded()) return false;
+        targetPlayer = null;
+        if (pickTarget(server) == null) return false;
+
+        List<Stone> remaining = new ArrayList<>();
+        for (Stone s : Stone.values()) if ((state.droppedMask & (1 << s.ordinal())) == 0) remaining.add(s);
+        currentStone = remaining.get(server.overworld().getRandom().nextInt(remaining.size()));
+
+        decoysToSpawn = config.decoyMeteors;
+        spawnCooldown = 0;
+        phase = Phase.DECOYS;
+        phaseTicks = 0;
+        broadcast(server, "Meteors are falling from the sky...", ChatFormatting.GOLD);
+        if (decoysToSpawn == 0) beginCountdown();
+        return true;
+    }
+
+    private static void beginCountdown() {
+        phase = Phase.COUNTDOWN;
+        countdownTicks = config.stoneDelaySeconds * 20;
+    }
+
+    private static boolean spawnMeteor(MinecraftServer server, Role role) {
+        ServerPlayer target = pickTarget(server);
+        if (target == null) return false;
+        pendingRole = role;
+        try {
+            OmmBridge.spawnMeteor((ServerLevel) target.level(), target);
+        } catch (Throwable t) {
+            System.err.println("[stones] could not spawn meteor: " + t);
+            return false;
+        } finally {
+            pendingRole = null;
+        }
+        return true;
+    }
+
+    private static void abortEvent(MinecraftServer server) {
+        phase = Phase.IDLE;
+        tracked.values().removeIf(t -> t.role == Role.DECOY);
+        state.timerTicks = 1200; // try again in a minute
+    }
+
+    // ------------------------------------------------------------------ tick
+
     /** Call once per server tick. */
-    public static void tick() {
-        // 1) watch meteors; when one is destroyed (not just unloaded) it has hit the ground
-        Iterator<Map.Entry<Entity, Vec3>> it = tracked.entrySet().iterator();
+    public static void tick(MinecraftServer server) {
+        if (stateFile == null) return;
+
+        // ---- watch the meteors we spawned
+        int decoysAlive = 0;
+        Iterator<Map.Entry<Entity, Tracked>> it = tracked.entrySet().iterator();
         while (it.hasNext()) {
-            Map.Entry<Entity, Vec3> e = it.next();
+            Map.Entry<Entity, Tracked> e = it.next();
             Entity meteor = e.getKey();
+            Tracked t = e.getValue();
             if (meteor.isRemoved()) {
                 Entity.RemovalReason reason = meteor.getRemovalReason();
-                if (reason != null && reason.shouldDestroy() && meteor.level() instanceof ServerLevel level) {
-                    Vec3 p = e.getValue();
-                    pending.add(new PendingDrop(level, p.x, p.z, new int[]{DROP_DELAY_TICKS}));
-                }
+                boolean landed = reason != null && reason.shouldDestroy();
                 it.remove();
+                if (t.role == Role.STONE) {
+                    if (landed && meteor.level() instanceof ServerLevel level && currentStone != null) {
+                        pending.add(new PendingDrop(level, t.lastPos.x, t.lastPos.z, currentStone,
+                            new int[]{DROP_DELAY_TICKS}));
+                        state.droppedMask |= 1 << currentStone.ordinal();
+                        state.timerTicks = config.intervalMinutes * 1200L;
+                        phase = Phase.IDLE;
+                        saveState();
+                    } else {
+                        abortEvent(server);
+                    }
+                }
             } else {
-                e.setValue(meteor.position());
+                t.lastPos = meteor.position();
+                if (t.role == Role.DECOY) decoysAlive++;
             }
         }
 
-        // 2) after a short delay, make the stones come out of the impact point
+        // ---- event phases
+        switch (phase) {
+            case IDLE -> {
+                if (config.autoEvent && stonesLeft() > 0 && ommLoaded()
+                    && !server.overworld().players().isEmpty()) {
+                    if (--state.timerTicks <= 0) {
+                        if (!startEvent(server)) state.timerTicks = 1200;
+                    }
+                }
+            }
+            case DECOYS -> {
+                if (--spawnCooldown <= 0) {
+                    if (!spawnMeteor(server, Role.DECOY)) { abortEvent(server); break; }
+                    decoysToSpawn--;
+                    spawnCooldown = config.decoySpacingSeconds * 20;
+                    if (decoysToSpawn <= 0) { phase = Phase.WAIT_LAND; phaseTicks = 0; }
+                }
+            }
+            case WAIT_LAND -> {
+                phaseTicks++;
+                if (decoysAlive == 0 || phaseTicks > 6000) beginCountdown(); // 6000 ticks = 5 min safety
+            }
+            case COUNTDOWN -> {
+                if (--countdownTicks <= 0) {
+                    if (spawnMeteor(server, Role.STONE)) {
+                        phase = Phase.STONE_FALLING;
+                        phaseTicks = 0;
+                        broadcast(server, "A meteor is falling alone... it carries something.", ChatFormatting.LIGHT_PURPLE);
+                    } else {
+                        abortEvent(server);
+                    }
+                }
+            }
+            case STONE_FALLING -> {
+                if (++phaseTicks > 12000) abortEvent(server); // 10 min safety
+            }
+        }
+
+        // ---- drops after impact
         Iterator<PendingDrop> pit = pending.iterator();
         while (pit.hasNext()) {
             PendingDrop d = pit.next();
             if (--d.ticksLeft()[0] <= 0) {
                 pit.remove();
-                dropStones(d.level(), d.x(), d.z());
+                dropStone(d.level(), d.x(), d.z(), d.stone());
             }
+        }
+
+        if (++saveCounter >= 1200) { saveCounter = 0; saveState(); }
+    }
+
+    private static void dropStone(ServerLevel level, double x, double z, Stone stone) {
+        double y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(x), (int) Math.floor(z)) + 1.0;
+        ItemEntity item = new ItemEntity(level, x, y, z, new ItemStack(stone.item, 1));
+        item.setDeltaMovement(
+            (level.getRandom().nextDouble() - 0.5) * 0.3, 0.35, (level.getRandom().nextDouble() - 0.5) * 0.3);
+        item.setInvulnerable(true);   // survives fire/lava/explosions of the impact
+        item.setUnlimitedLifetime();  // never despawns
+        item.setGlowingTag(true);     // easy to spot
+        level.addFreshEntity(item);
+
+        broadcast(level.getServer(), "The meteor crashed at " + (int) x + ", " + (int) y + ", " + (int) z
+            + " and a stone came out of it!", ChatFormatting.LIGHT_PURPLE);
+        if (stonesLeft() == 0) {
+            broadcast(level.getServer(), "All five stones have appeared!", ChatFormatting.LIGHT_PURPLE);
         }
     }
 
-    private static void dropStones(ServerLevel level, double x, double z) {
-        if (level.getRandom().nextDouble() > config.dropChance) return;
+    private static void broadcast(MinecraftServer server, String text, ChatFormatting color) {
+        server.getPlayerList().broadcastSystemMessage(Component.literal(text).withStyle(color), false);
+    }
 
-        List<Stone> all = new ArrayList<>(List.of(Stone.values()));
-        Collections.shuffle(all);
-        List<Stone> chosen = all.subList(0, config.stonesPerMeteor);
+    // ------------------------------------------------------------------ commands
 
-        double y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(x), (int) Math.floor(z)) + 1.0;
-        for (Stone s : chosen) {
-            ItemEntity item = new ItemEntity(level, x, y, z, new ItemStack(s.item, 1));
-            item.setDeltaMovement(
-                (level.getRandom().nextDouble() - 0.5) * 0.3,
-                0.35,
-                (level.getRandom().nextDouble() - 0.5) * 0.3);
-            item.setInvulnerable(true);   // survives fire/lava/explosions of the impact
-            item.setUnlimitedLifetime();  // never despawns
-            item.setGlowingTag(true);     // easy to spot
-            level.addFreshEntity(item);
+    public static int cmdEvent(CommandSourceStack src) {
+        if (!ommLoaded()) {
+            src.sendFailure(Component.literal("Install the mod \"Oh My, Meteors!\" first."));
+            return 0;
         }
+        if (stonesLeft() <= 0) {
+            src.sendFailure(Component.literal("All five stones already appeared. Use /stones reset."));
+            return 0;
+        }
+        if (!startEvent(src.getServer())) {
+            src.sendFailure(Component.literal("Could not start: an event is already running or nobody is in the Overworld."));
+            return 0;
+        }
+        return Command.SINGLE_SUCCESS;
+    }
 
-        level.getServer().getPlayerList().broadcastSystemMessage(
-            Component.literal("A meteor crashed at " + (int) x + ", " + (int) y + ", " + (int) z
-                + " and released " + chosen.size() + (chosen.size() == 1 ? " stone!" : " stones!"))
-                .withStyle(ChatFormatting.LIGHT_PURPLE), false);
+    public static int cmdReset(CommandSourceStack src) {
+        state.droppedMask = 0;
+        state.timerTicks = config.firstEventMinutes * 1200L;
+        phase = Phase.IDLE;
+        tracked.clear();
+        saveState();
+        src.sendSuccess(() -> Component.literal("Stone event reset: all five stones can fall again."), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    public static int cmdStatus(CommandSourceStack src) {
+        long minutes = Math.max(0, state.timerTicks) / 1200;
+        String msg = "Stones that already fell: " + Integer.bitCount(state.droppedMask) + "/5"
+            + (stonesLeft() > 0 ? " | next event in about " + minutes + " min" : "")
+            + " | phase: " + phase;
+        src.sendSuccess(() -> Component.literal(msg), false);
+        return Command.SINGLE_SUCCESS;
     }
 }
