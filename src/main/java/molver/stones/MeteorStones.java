@@ -32,7 +32,7 @@ import java.util.UUID;
 /**
  * Stone event using the meteors of "Oh My, Meteors!":
  *   1) a few decoy meteors fall and hit the ground (they contain nothing),
- *   2) one minute after the last decoy landed, one meteor falls ALONE carrying a stone,
+ *   2) a few seconds after the last decoy is launched, one meteor falls ALONE carrying a stone,
  *   3) when it lands the stone comes out of the crater.
  * Each event releases one of the five stones (never the same twice). Normal meteors of the
  * other mod never drop stones.
@@ -50,7 +50,8 @@ public final class MeteorStones {
         public int intervalMinutes = 4320;    // time between events (4320 = 3 days)
         public int decoyMeteors = 6;          // meteors that fall BEFORE the stone meteor
         public int decoySpacingSeconds = 8;   // gap between decoy meteors
-        public int stoneDelaySeconds = 60;    // wait after the last decoy lands
+        public int stoneDelaySeconds = 10;    // seconds after the LAST decoy is launched
+        public boolean waitForDecoysToLand = false; // true = count the delay from the moment the last decoy lands
     }
 
     private static class State {
@@ -264,7 +265,10 @@ public final class MeteorStones {
                     if (!spawnMeteor(server, Role.DECOY)) { abortEvent(server); break; }
                     decoysToSpawn--;
                     spawnCooldown = config.decoySpacingSeconds * 20;
-                    if (decoysToSpawn <= 0) { phase = Phase.WAIT_LAND; phaseTicks = 0; }
+                    if (decoysToSpawn <= 0) {
+                        if (config.waitForDecoysToLand) { phase = Phase.WAIT_LAND; phaseTicks = 0; }
+                        else beginCountdown();
+                    }
                 }
             }
             case WAIT_LAND -> {
