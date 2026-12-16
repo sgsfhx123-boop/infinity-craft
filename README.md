@@ -29,3 +29,9 @@ Holding exactly one stone shows coloured light-lines around you and colours your
 Dropped stones glow in their colour.
 
 `/meteor [power]` (operators): a meteor falls where you are looking and explodes (power 1-20, default 6).
+
+## Oh My, Meteors! integration
+If the mod "Oh My, Meteors!" (needs Fzzy Config) is installed, every meteor it drops releases stones
+when it hits the ground (glowing, indestructible, never despawn) and the coordinates are announced in chat.
+Edit `config/stones.json`: `stonesPerMeteor` (1-5, 5 = all five stones) and `dropChance` (0.0-1.0).
+Remove the separate "InfinityStones" data mod: it uses the same `stones` namespace.

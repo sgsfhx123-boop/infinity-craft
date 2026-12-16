@@ -80,6 +80,9 @@ public class StonesMod implements ModInitializer {
             for (Stone s : Stone.values()) output.accept(s.item);
         });
 
+        // ---- Stones inside Oh My, Meteors! meteors ----
+        MeteorStones.init();
+
         // ---- Dropped-stone tracking ----
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             if (entity instanceof ItemEntity ie && ie.getItem().getItem() instanceof StoneItem si) {
@@ -93,6 +96,7 @@ public class StonesMod implements ModInitializer {
         // ---- Main loop: every 4 ticks (same as system.runInterval(..., 4)) ----
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             MeteorManager.tick();
+            MeteorStones.tick();
             if (server.getTickCount() % 4 == 0) onInterval(server);
         });
 
