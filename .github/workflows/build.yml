@@ -20,9 +20,9 @@ jobs:
         continue-on-error: true
         run: |
           CP=libs/ohmymeteors.jar
-          javap -p -c -cp $CP me.emafire003.dev.ohmymeteors.commands.SpawnMeteorCommand > /tmp/spawncmd.txt
+          javap -p -c -cp $CP me.emafire003.dev.ohmymeteors.util.MeteorUtils > /tmp/spawncmd.txt
           { javap -p -cp $CP me.emafire003.dev.ohmymeteors.util.MeteorUtils me.emafire003.dev.ohmymeteors.entities.MeteorProjectileEntity me.emafire003.dev.ohmymeteors.entities.OMMEntities me.emafire003.dev.ohmymeteors.util.MeteorSizeClass;
-            echo '=== SPAWN COMMAND BYTECODE (lambda bodies)'; grep -E "invoke|ldc|bipush|sipush|lambda\$|static|Method|Field" /tmp/spawncmd.txt | head -400; } > /tmp/javap.txt
+            echo '=== spawnMeteor bytecode'; awk '/public static void spawnMeteor\(/{f=1} /public static void spawnMeteorShowerInstant/{f=0} f' /tmp/spawncmd.txt | grep -E "invoke|ldc|if|iload|aload|getstatic|goto|return" | head -150; } > /tmp/javap.txt
           git config user.name "ci"; git config user.email "ci@example.com"
           cp /tmp/javap.txt inspect.txt
           git checkout -q -b inspect
