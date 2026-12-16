@@ -26,7 +26,7 @@ jobs:
         run: |
           git config user.name "ci"; git config user.email "ci@example.com"
           git checkout -b logs
-          tail -n 200 build.log > build-error.log
+          grep -v -E "^\s+at |^\t" build.log | head -150 > build-error.log
           git add -f build-error.log
           git commit -m "build log"
           git push -f origin logs
