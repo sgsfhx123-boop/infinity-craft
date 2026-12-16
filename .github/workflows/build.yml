@@ -36,3 +36,12 @@ jobs:
           path: |
             build/libs/*.jar
             !build/libs/*-sources.jar
+      - name: Publish release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls build/libs
+          gh release create "v3.0.4-build${{ github.run_number }}" build/libs/infinity-craft-stones-3.0.4.jar \
+            --repo "${{ github.repository }}" --title "Infinity Craft 3.0.4 (Fabric 26.1.2)" \
+            --notes "Minecraft 26.1.2 - Fabric Loader 0.19.3+ - Fabric API 0.155.2+26.1.2"
