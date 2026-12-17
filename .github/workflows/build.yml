@@ -2,6 +2,8 @@ name: Build mod jar
 
 on:
   push:
+    paths-ignore:
+      - 'bridge/**'
   workflow_dispatch:
 
 permissions:

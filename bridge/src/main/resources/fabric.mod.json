@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "infinity_stones_meteors",
+  "version": "1.0.0",
+  "name": "Infinity Stones: Meteors",
+  "description": "Add-on that links Oh My, Meteors! with Infinity Stones: decoy meteors fall on every player, then one meteor carrying a stone falls (sometimes far away) and its coordinates appear in the middle of the screen.",
+  "authors": ["Sajjad (Molver)"],
+  "license": "All-Rights-Reserved",
+  "icon": "assets/infinity_stones_meteors/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["molver.stonesmeteors.BridgeMod"]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "~26.1.2",
+    "java": ">=25",
+    "fabric-api": "*",
+    "ohmymeteors": "*",
+    "infinity_stones": ">=1.2.0"
+  }
+}

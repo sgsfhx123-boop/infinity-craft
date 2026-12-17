@@ -1,0 +1,49 @@
+name: Build bridge mod
+
+on:
+  push:
+    paths:
+      - 'bridge/**'
+      - '.github/workflows/bridge.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bridge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.5.0"
+      - name: Build
+        run: gradle build --no-daemon --stacktrace 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
+      - name: Save log on failure
+        if: failure()
+        working-directory: .
+        run: |
+          git config user.name "ci"; git config user.email "ci@example.com"
+          git checkout -q -b logs-bridge
+          grep -v -E "^\s+at |^\t" bridge/build.log | head -150 > build-error.log
+          git add -f build-error.log
+          git commit -q -m "bridge build log"
+          git push -q -f origin logs-bridge
+      - name: Publish release
+        if: success()
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls bridge/build/libs
+          gh release create "bridge-build${{ github.run_number }}" bridge/build/libs/infinity-stones-meteors-1.0.0.jar \
+            --repo "${{ github.repository }}" --title "Infinity Stones: Meteors 1.0.0 (Fabric 26.1.2)" \
+            --notes "Add-on for Oh My, Meteors! + Infinity Stones 1.2.0"
