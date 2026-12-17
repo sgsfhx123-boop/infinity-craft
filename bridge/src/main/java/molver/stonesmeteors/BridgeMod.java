@@ -18,11 +18,13 @@ package molver.stonesmeteors;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.mojang.brigadier.Command;
+import com.mojang.brigadier.tree.CommandNode;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -50,7 +52,8 @@ public class BridgeMod implements ModInitializer {
     private static final String METEOR_PATH = "meteor_projectile";
 
     public static class Config {
-        public int decoyMeteors = 6;          // waves of decoy meteors (each wave = one meteor per player)
+        public int decoyMeteors = 6;          // number of waves of decoy meteors
+        public int meteorsPerPlayerPerWave = 3; // meteors that fall on EACH player in every wave
         public int decoySpacingSeconds = 8;   // gap between waves
         public int stoneDelaySeconds = 10;    // seconds after the LAST wave until the stone meteor
         public int nearMinDistance = 5;       // normal case: lands 5-20 blocks from a random player
@@ -99,10 +102,35 @@ public class BridgeMod implements ModInitializer {
         loadConfig();
 
         // "/stonesbridge start" is run by the Infinity Stones pack (mode 2) when an event is due.
-        CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
+        CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> {
             dispatcher.register(Commands.literal("stonesbridge")
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                .then(Commands.literal("start").executes(ctx -> cmdStart(ctx.getSource())))));
+                .then(Commands.literal("start").executes(ctx -> cmdStart(ctx.getSource()))));
+
+            // /stones : gives you all five stones (same as /function stones:give_all)
+            dispatcher.register(Commands.literal("stones")
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .executes(ctx -> {
+                    CommandSourceStack src = ctx.getSource();
+                    src.getServer().getCommands().performPrefixedCommand(src, "function stones:give_all");
+                    return Command.SINGLE_SUCCESS;
+                }));
+        });
+
+        // "!stones" in chat (operators only), like the original add-on
+        ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> {
+            if (!message.signedContent().trim().equalsIgnoreCase("!stones")) return true;
+            MinecraftServer server = sender.level().getServer();
+            CommandNode<CommandSourceStack> node =
+                server.getCommands().getDispatcher().getRoot().getChild("stones");
+            if (node != null && node.canUse(sender.createCommandSourceStack())) {
+                server.getCommands().performPrefixedCommand(sender.createCommandSourceStack(), "function stones:give_all");
+            } else {
+                sender.sendSystemMessage(
+                    Component.literal("You need Operator permission to use !stones.").withStyle(ChatFormatting.RED));
+            }
+            return false; // hide the chat message
+        });
 
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             tracked.clear();
@@ -138,6 +166,7 @@ public class BridgeMod implements ModInitializer {
         }
         config.decoyMeteors = Math.max(0, Math.min(30, config.decoyMeteors));
         config.decoySpacingSeconds = Math.max(1, config.decoySpacingSeconds);
+        config.meteorsPerPlayerPerWave = Math.max(1, Math.min(10, config.meteorsPerPlayerPerWave));
         config.stoneDelaySeconds = Math.max(0, config.stoneDelaySeconds);
         config.nearMinDistance = Math.max(0, config.nearMinDistance);
         config.nearMaxDistance = Math.max(config.nearMinDistance, config.nearMaxDistance);
@@ -310,7 +339,9 @@ public class BridgeMod implements ModInitializer {
             case DECOYS -> {
                 if (--cooldown <= 0) {
                     int launched = 0;
-                    for (ServerPlayer p : overworldPlayers(server)) if (spawnDecoy(p)) launched++;
+                    for (ServerPlayer p : overworldPlayers(server)) {
+                        for (int i = 0; i < config.meteorsPerPlayerPerWave; i++) if (spawnDecoy(p)) launched++;
+                    }
                     if (launched == 0) { abortEvent(server); break; }
                     decoysToSpawn--;
                     cooldown = config.decoySpacingSeconds * 20;

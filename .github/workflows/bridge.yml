@@ -44,6 +44,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls bridge/build/libs
-          gh release create "bridge-build${{ github.run_number }}" bridge/build/libs/infinity-stones-meteors-1.0.0.jar \
-            --repo "${{ github.repository }}" --title "Infinity Stones: Meteors 1.0.0 (Fabric 26.1.2)" \
+          gh release create "bridge-build${{ github.run_number }}" bridge/build/libs/infinity-stones-meteors-1.1.0.jar \
+            --repo "${{ github.repository }}" --title "Infinity Stones: Meteors 1.1.0 (Fabric 26.1.2)" \
             --notes "Add-on for Oh My, Meteors! + Infinity Stones 1.2.0"
