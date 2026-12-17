@@ -366,7 +366,6 @@ public final class MeteorStones {
             (level.getRandom().nextDouble() - 0.5) * 0.3, 0.35, (level.getRandom().nextDouble() - 0.5) * 0.3);
         item.setInvulnerable(true);   // survives fire/lava/explosions of the impact
         item.setUnlimitedLifetime();  // never despawns
-        item.setGlowingTag(true);     // easy to spot
         level.addFreshEntity(item);
 
         showTitle(level.getServer(), (int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
