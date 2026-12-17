@@ -33,7 +33,14 @@ final class OmmBridge {
         double tx = player.getX() + Math.cos(angle) * dist;
         double tz = player.getZ() + Math.sin(angle) * dist;
         double ty = level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(tx), (int) Math.floor(tz));
-        Vec3 target = new Vec3(tx, ty, tz);
+        return spawnMeteorToward(level, new Vec3(tx, ty, tz));
+    }
+
+    /** Drops one meteor that lands exactly on {@code target}, falling diagonally from the sky. */
+    static boolean spawnMeteorToward(ServerLevel level, Vec3 target) {
+        var spawning = OhMyMeteors.CONFIG.meteorSpawning;
+        RandomSource r = level.getRandom();
+        double tx = target.x, ty = target.y, tz = target.z;
 
         MeteorProjectileEntity meteor = MeteorUtils.getDownwardsMeteor(
             target, level,
@@ -47,8 +54,9 @@ final class OmmBridge {
         double speed = meteor.getDeltaMovement().length();
         if (speed < 0.1) speed = 1.5;
         double offAngle = r.nextDouble() * Math.PI * 2;
-        double off = Math.max(10, spawning.min_meteor_spawn_distance
-            + r.nextDouble() * Math.max(0, spawning.max_meteor_spawn_distance - spawning.min_meteor_spawn_distance));
+        // start at most 40 blocks sideways, so everything stays inside the chunks we keep loaded
+        double off = Math.min(40, Math.max(10, spawning.min_meteor_spawn_distance
+            + r.nextDouble() * Math.max(0, spawning.max_meteor_spawn_distance - spawning.min_meteor_spawn_distance)));
         Vec3 start = new Vec3(tx + Math.cos(offAngle) * off, ty + spawning.meteor_spawn_height, tz + Math.sin(offAngle) * off);
         meteor.setPos(start.x, start.y, start.z);
         meteor.setDeltaMovement(target.subtract(start).normalize().scale(speed));

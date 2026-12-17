@@ -53,6 +53,10 @@ public final class MeteorStones {
         public boolean useOriginalMeteors = true; // true = meteors exactly like the Oh My, Meteors! mod (its own distance config)
         public int landMinDistance = 5;       // used only when useOriginalMeteors = false
         public int landMaxDistance = 20;      // used only when useOriginalMeteors = false (blocks from the player)
+        public double farChance = 0.3;        // chance (0-1) that the STONE meteor falls far away from every player
+        public int farMinDistance = 150;      // distance range (blocks) from the chosen player when it falls far
+        public int farMaxDistance = 400;
+        public int titleSeconds = 8;          // how long the coordinates stay in the middle of the screen
         public int stoneDelaySeconds = 10;    // seconds after the LAST decoy is launched
         public boolean waitForDecoysToLand = false; // true = count the delay from the moment the last decoy lands
     }
@@ -89,6 +93,10 @@ public final class MeteorStones {
     private static int countdownTicks = 0;
     private static Stone currentStone = null;
     private static UUID stoneTarget = null;
+    private static boolean stoneFar = false;
+    private static double farTx, farTz;
+    private static ServerLevel forcedLevel = null;
+    private static final List<int[]> forced = new ArrayList<>();
     private static int saveCounter = 0;
 
     private MeteorStones() {}
@@ -114,7 +122,7 @@ public final class MeteorStones {
             pending.clear();
             phase = Phase.IDLE;
         });
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> saveState());
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> { releaseForced(); saveState(); });
 
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             if (pendingRole == null) return;
@@ -140,6 +148,10 @@ public final class MeteorStones {
         config.decoySpacingSeconds = Math.max(1, config.decoySpacingSeconds);
         config.landMinDistance = Math.max(0, config.landMinDistance);
         config.landMaxDistance = Math.max(config.landMinDistance, config.landMaxDistance);
+        config.farChance = Math.max(0.0, Math.min(1.0, config.farChance));
+        config.farMinDistance = Math.max(30, config.farMinDistance);
+        config.farMaxDistance = Math.max(config.farMinDistance, config.farMaxDistance);
+        config.titleSeconds = Math.max(1, Math.min(60, config.titleSeconds));
         config.stoneDelaySeconds = Math.max(0, config.stoneDelaySeconds);
         config.intervalMinutes = Math.max(1, config.intervalMinutes);
         config.firstEventMinutes = Math.max(0, config.firstEventMinutes);
@@ -174,7 +186,19 @@ public final class MeteorStones {
         if (players.isEmpty()) return false;
 
         // the stone meteor falls near one random player; decoys fall near EVERY player
-        stoneTarget = players.get(server.overworld().getRandom().nextInt(players.size())).getUUID();
+        ServerPlayer chosen = players.get(server.overworld().getRandom().nextInt(players.size()));
+        stoneTarget = chosen.getUUID();
+
+        // sometimes the stone meteor falls FAR from every player; the landing area is kept loaded
+        stoneFar = server.overworld().getRandom().nextDouble() < config.farChance;
+        if (stoneFar) {
+            double angle = server.overworld().getRandom().nextDouble() * Math.PI * 2;
+            double dist = config.farMinDistance
+                + server.overworld().getRandom().nextDouble() * (config.farMaxDistance - config.farMinDistance);
+            farTx = chosen.getX() + Math.cos(angle) * dist;
+            farTz = chosen.getZ() + Math.sin(angle) * dist;
+            forceChunks(server.overworld(), farTx, farTz);
+        }
 
         List<Stone> remaining = new ArrayList<>();
         for (Stone s : Stone.values()) if ((state.droppedMask & (1 << s.ordinal())) == 0) remaining.add(s);
@@ -212,6 +236,20 @@ public final class MeteorStones {
     }
 
     private static boolean spawnStoneMeteor(MinecraftServer server) {
+        if (stoneFar) {
+            ServerLevel level = server.overworld();
+            pendingRole = Role.STONE;
+            try {
+                double ty = level.getHeight(Heightmap.Types.MOTION_BLOCKING,
+                    (int) Math.floor(farTx), (int) Math.floor(farTz));
+                return OmmBridge.spawnMeteorToward(level, new Vec3(farTx, ty, farTz));
+            } catch (Throwable t) {
+                System.err.println("[stones] could not spawn far meteor: " + t);
+                return false;
+            } finally {
+                pendingRole = null;
+            }
+        }
         ServerPlayer target = stoneTarget == null ? null : server.getPlayerList().getPlayer(stoneTarget);
         if (target == null || target.level() != server.overworld()) {
             List<ServerPlayer> players = overworldPlayers(server);
@@ -224,6 +262,7 @@ public final class MeteorStones {
     private static void abortEvent(MinecraftServer server) {
         phase = Phase.IDLE;
         tracked.values().removeIf(t -> t.role == Role.DECOY);
+        releaseForced();
         state.timerTicks = 1200; // try again in a minute
     }
 
@@ -330,11 +369,47 @@ public final class MeteorStones {
         item.setGlowingTag(true);     // easy to spot
         level.addFreshEntity(item);
 
-        broadcast(level.getServer(), "The meteor crashed at " + (int) x + ", " + (int) y + ", " + (int) z
-            + " and a stone came out of it!", ChatFormatting.LIGHT_PURPLE);
+        showTitle(level.getServer(), (int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
+        releaseForced();
         if (stonesLeft() == 0) {
             broadcast(level.getServer(), "All five stones have appeared!", ChatFormatting.LIGHT_PURPLE);
         }
+    }
+
+    // ------------------------------------------------------------------ coordinates on screen + chunk loading
+
+    /** Big text in the middle of every player's screen; it fades out by itself. */
+    private static void showTitle(MinecraftServer server, int x, int y, int z) {
+        int stay = config.titleSeconds * 20;
+        runCommand(server, "title @a times 10 " + stay + " 20");
+        runCommand(server, "title @a subtitle {\"text\":\"A stone has fallen!\",\"color\":\"light_purple\"}");
+        runCommand(server, "title @a title {\"text\":\"X: " + x + "   Y: " + y + "   Z: " + z
+            + "\",\"color\":\"gold\",\"bold\":true}");
+    }
+
+    private static void runCommand(MinecraftServer server, String command) {
+        server.getCommands().performPrefixedCommand(
+            server.createCommandSourceStack().withSuppressedOutput(), command);
+    }
+
+    private static void forceChunks(ServerLevel level, double x, double z) {
+        releaseForced();
+        int cx = ((int) Math.floor(x)) >> 4, cz = ((int) Math.floor(z)) >> 4;
+        forcedLevel = level;
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                level.setChunkForced(cx + dx, cz + dz, true);
+                forced.add(new int[]{cx + dx, cz + dz});
+            }
+        }
+    }
+
+    private static void releaseForced() {
+        if (forcedLevel != null) {
+            for (int[] c : forced) forcedLevel.setChunkForced(c[0], c[1], false);
+        }
+        forced.clear();
+        forcedLevel = null;
     }
 
     private static void broadcast(MinecraftServer server, String text, ChatFormatting color) {
